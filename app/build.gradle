@@ -1,0 +1,14 @@
+plugins { id 'com.android.application' }
+
+android {
+    namespace 'com.inetwifi.inetai'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId 'com.inetwifi.inetai'
+        minSdk 26
+        targetSdk 35
+        versionCode 1
+        versionName '1.0'
+    }
+}
