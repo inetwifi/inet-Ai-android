@@ -7,6 +7,7 @@ import android.app.PendingIntent;
 import android.app.Service;
 import android.content.Intent;
 import android.content.pm.ServiceInfo;
+import android.content.pm.ApplicationInfo;
 import android.net.Uri;
 import android.os.Build;
 import android.os.IBinder;
@@ -112,20 +113,58 @@ public class VoiceService extends Service implements TextToSpeech.OnInitListener
     }
 
     private void launchApp(String command) {
-        String pkg = null;
-        if (command.contains("youtube")) pkg = "com.google.android.youtube";
-        else if (command.contains("facebook")) pkg = "com.facebook.katana";
-        else if (command.contains("messenger")) pkg = "com.facebook.orca";
-        else if (command.contains("chrome")) pkg = "com.android.chrome";
-        else if (command.contains("settings")) pkg = "com.android.settings";
-        if (pkg == null) { say("Sabihin ang pangalan ng app na bubuksan."); return; }
-        Intent launch = getPackageManager().getLaunchIntentForPackage(pkg);
-        if (launch == null) { say("Hindi ko makita ang app na iyon sa cellphone."); return; }
-        launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-        say("Binubuksan ko na.");
+        String requested = command.replaceFirst("(?i)^(buksan|open|i-open|ablihan)\\s+", "").trim();
+        String target = normalizeAppName(requested);
+        if (target.isEmpty()) { say("Sabihin ang pangalan ng app na bubuksan."); return; }
+
+        PackageManager pm = getPackageManager();
+        ApplicationInfo best = null;
+        int bestScore = 0;
+        try {
+            for (ApplicationInfo app : pm.getInstalledApplications(PackageManager.GET_META_DATA)) {
+                if (app.packageName.equals(getPackageName())) continue;
+                Intent launch = pm.getLaunchIntentForPackage(app.packageName);
+                if (launch == null) continue;
+                String label = normalizeAppName(pm.getApplicationLabel(app).toString());
+                if (label.isEmpty()) continue;
+                int score = 0;
+                if (label.equals(target)) score = 100;
+                else if (label.startsWith(target) || target.startsWith(label)) score = 75;
+                else if (label.contains(target) || target.contains(label)) score = 55;
+                else {
+                    for (String word : target.split(" ")) {
+                        if (word.length() > 2 && label.contains(word)) score += 15;
+                    }
+                }
+                if (score > bestScore) { bestScore = score; best = app; }
+            }
+        } catch (Exception ignored) {}
+
+        if (best == null || bestScore < 45) {
+            say("Hindi ko makita ang app na " + requested + " sa mga naka-install na app. Subukan ang eksaktong pangalan nito.");
+            return;
+        }
+        final String packageName = best.packageName;
+        final String appName = pm.getApplicationLabel(best).toString();
+        say("Binubuksan ko ang " + appName + ".");
         new android.os.Handler(getMainLooper()).postDelayed(() -> {
-            try { startActivity(launch); } catch (Exception ignored) {}
+            try {
+                Intent launch = pm.getLaunchIntentForPackage(packageName);
+                if (launch != null) {
+                    launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                    startActivity(launch);
+                }
+            } catch (Exception ignored) {
+                android.os.Handler h = new android.os.Handler(getMainLooper());
+                h.post(() -> say("Hindi ko mabuksan ang " + appName + "."));
+            }
         }, 700);
+    }
+
+    private String normalizeAppName(String value) {
+        return value == null ? "" : value.toLowerCase(Locale.ROOT)
+            .replaceAll("[^\\p{L}\\p{N} ]", " ")
+            .replaceAll("\\s+", " ").trim();
     }
 
     private void say(String text) {
