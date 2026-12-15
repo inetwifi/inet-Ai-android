@@ -127,7 +127,8 @@ async function handleChat(input) {
 
   const task = input.task === "coding" || input.task === "research" ? input.task : "general";
   const providers = chooseProviders(task);
-  if (!providers.length) return { status: 503, body: { error: "Walang AI provider na naka-configure. Magdagdag ng API key sa backend environment variables.", code: "NO_PROVIDER" } };
+  const customProviders = (await listProviders(DATA_DIR)).filter(p => p.enabled);
+  if (!providers.length && !customProviders.length) return { status: 503, body: { error: "Walang AI provider na naka-configure. Magdagdag ng provider sa AI Brain Manager.", code: "NO_PROVIDER" } };
 
   const memory = await readMemory();
   const relevant = memory.filter(item => question.toLowerCase().split(/\W+/).some(word => word.length > 3 && (item.text || "").toLowerCase().includes(word))).slice(-5);
@@ -174,7 +175,7 @@ async function handleChat(input) {
       if (!answer.trim()) throw new Error("Empty response");
       const shouldRemember = input.saveKnowledge === true && question.length < 1500 && answer.length < 5000;
       if (shouldRemember) {
-        memory.push({ text: "Tanong: " + question + "\\nSagot: " + answer, source: provider.name, savedAt: new Date().toISOString(), userApproved: true });
+        memory.push({ text: "Tanong: " + question + "\nSagot: " + answer, source: provider.name, savedAt: new Date().toISOString(), userApproved: true });
         await saveMemory(memory);
       }
       return { status: 200, body: { answer, provider: provider.name, providerId: provider.id, fallbackUsed: failures.length > 0, failedProviders: failures, remembered: shouldRemember, webResearchUsed: Boolean(webContext) } };
