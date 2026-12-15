@@ -79,6 +79,16 @@ public class MainActivity extends Activity {
         backendInput.setText(getPreferences(MODE_PRIVATE).getString("backend_url", ""));
         root.addView(backendInput);
 
+        EditText tokenInput = new EditText(this);
+        tokenInput.setSingleLine(true);
+        tokenInput.setTextSize(14);
+        tokenInput.setHint("Private access token (same as server setting)");
+        tokenInput.setInputType(0x00000081);
+        tokenInput.setTextColor(0xFFFFFFFF);
+        tokenInput.setHintTextColor(0xFF7894A5);
+        tokenInput.setText(getPreferences(MODE_PRIVATE).getString("backend_token", ""));
+        root.addView(tokenInput);
+
         Button save = new Button(this);
         save.setText("SAVE AI SERVER");
         save.setOnClickListener(v -> {
@@ -87,7 +97,7 @@ public class MainActivity extends Activity {
                 status.setText("Security: HTTPS URL lang ang puwedeng gamitin.");
                 return;
             }
-            getPreferences(MODE_PRIVATE).edit().putString("backend_url", url).apply();
+            getPreferences(MODE_PRIVATE).edit().putString("backend_url", url).putString("backend_token", tokenInput.getText().toString().trim()).apply();
             status.setText(url.isEmpty() ? "Na-clear ang AI server. Local commands only." : "Na-save ang AI server. I-restart ang listening para gamitin ito.");
         });
         root.addView(save);
