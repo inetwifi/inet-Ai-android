@@ -144,7 +144,7 @@ public class VoiceService extends Service implements TextToSpeech.OnInitListener
                 payload.put("message", question);
                 payload.put("task", "general");
                 payload.put("useWeb", true);
-                payload.put("saveKnowledge", false);
+                payload.put("saveKnowledge", prefs.getBoolean("save_knowledge", false));
                 byte[] bytes = payload.toString().getBytes(StandardCharsets.UTF_8);
                 try (OutputStream out = connection.getOutputStream()) { out.write(bytes); }
                 int code = connection.getResponseCode();
