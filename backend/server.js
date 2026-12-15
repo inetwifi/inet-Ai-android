@@ -167,6 +167,8 @@ const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, "http://localhost");
   if (req.method === "GET" && url.pathname === "/health") return json(res, 200, { ok: true, service: "INET AI Multi-Brain", configuredProviders: chooseProviders(), memoryReady: true });
   if (req.method === "POST" && url.pathname === "/api/chat") {
+    const requiredToken = process.env.INET_AI_ACCESS_TOKEN;
+    if (requiredToken && req.headers.authorization !== "Bearer " + requiredToken) return json(res, 401, { error: "Unauthorized." });
     try {
       const input = await bodyJson(req);
       const result = await handleChat(input);
