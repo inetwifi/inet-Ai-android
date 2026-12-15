@@ -43,14 +43,14 @@ function speak(message) {
 function cleanCommand(raw) {
   return String(raw || "")
     .trim()
-    .replace(/^(hey\\s+)?inet\\s+ai[\\s,]*/i, "")
+    .replace(/^(hey\s+)?inet\s+ai[\s,]*/i, "")
     .trim();
 }
 
 function calculate(expression) {
-  const source = expression.replace(/,/g, "").replace(/\\s+/g, "");
+  const source = expression.replace(/,/g, "").replace(/\s+/g, "");
   if (!/^[0-9+*/().%-]+$/.test(source)) return null;
-  const tokens = source.match(/(?:\\d+(?:\\.\\d*)?|\\.\\d+|[()+*/%-])/g);
+  const tokens = source.match(/(?:\d+(?:\.\d*)?|\.\d+|[()+*/%-])/g);
   if (!tokens || tokens.join("") !== source) return null;
   let position = 0;
 
@@ -107,39 +107,39 @@ function runCommand(raw) {
   const lower = command.toLocaleLowerCase("fil-PH");
   const now = new Date();
 
-  if (/^(oras|anong oras|what time is it|time|unsay oras|unsa orasa)\\??$/.test(lower)) {
+  if (/^(oras|anong oras|what time is it|time|unsay oras|unsa orasa)\??$/.test(lower)) {
     reply("Ang oras ngayon ay " + now.toLocaleTimeString("fil-PH", { hour: "numeric", minute: "2-digit" }) + ".");
     return;
   }
 
-  if (/^(petsa|anong petsa|date|what is the date|today|karong adlawa)\\??$/.test(lower)) {
+  if (/^(petsa|anong petsa|date|what is the date|today|karong adlawa)\??$/.test(lower)) {
     reply("Ngayon ay " + now.toLocaleDateString("fil-PH", { weekday: "long", year: "numeric", month: "long", day: "numeric" }) + ".");
     return;
   }
 
-  if (/^(hello|hi|hey|kumusta|kamusta|maayong buntag|maayong hapon|maayong gabii|good morning|good afternoon|good evening)\\b/.test(lower)) {
+  if (/^(hello|hi|hey|kumusta|kamusta|maayong buntag|maayong hapon|maayong gabii|good morning|good afternoon|good evening)\b/.test(lower)) {
     reply("Kumusta! Maayong adlaw! Ako ang INET AI. Ano ang maitutulong ko?");
     return;
   }
 
-  if (/^(salamat|thank you|thanks|daghang salamat)\\b/.test(lower)) {
+  if (/^(salamat|thank you|thanks|daghang salamat)\b/.test(lower)) {
     reply("Walang anuman! Amping kanunay. Nandito lang ang INET AI para tumulong.");
     return;
   }
 
-  if (/^(tulong|help|ano ang kaya mo|unsa imong mahimo|what can you do)\\??$/.test(lower)) {
+  if (/^(tulong|help|ano ang kaya mo|unsa imong mahimo|what can you do)\??$/.test(lower)) {
     reply("Sa libreng bersyon, kaya kong sumagot sa simpleng pagbati, sabihin ang oras at petsa, magkalkula, at magbukas ng Google kapag inutusan mo. Hindi pa ako nakakonekta sa online AI na kayang sumagot sa lahat ng tanong.");
     return;
   }
 
   const mathText = command
-    .replace(/^(magkano ang|compute|calculate|kalkulahin|kuwentahin|kwentahin)\\s*/i, "")
-    .replace(/^(plus|add)\\s+/i, "")
+    .replace(/^(magkano ang|compute|calculate|kalkulahin|kuwentahin|kwentahin)\s*/i, "")
+    .replace(/^(plus|add)\s+/i, "")
     .replace(/plus/gi, "+").replace(/minus/gi, "-")
     .replace(/times|multiplied by/gi, "*")
     .replace(/divided by|divide/gi, "/")
     .replace(/percent/gi, "%");
-  if (/^(magkano ang|compute|calculate|kalkulahin|kuwentahin|kwentahin)\\s*/i.test(command) || /^[0-9.\\s()+*/%-]+$/.test(command)) {
+  if (/^(magkano ang|compute|calculate|kalkulahin|kuwentahin|kwentahin)\s*/i.test(command) || /^[0-9.\s()+*/%-]+$/.test(command)) {
     const value = calculate(mathText);
     if (value !== null) {
       reply("Ang sagot ay " + value + ".");
@@ -147,7 +147,7 @@ function runCommand(raw) {
     }
   }
 
-  const googleMatch = command.match(/^(?:hanapin sa google|search sa google|google search|search google|google|hanapin|search)\\s+(.+)$/i);
+  const googleMatch = command.match(/^(?:hanapin sa google|search sa google|google search|search google|google|hanapin|search)\s+(.+)$/i);
   if (googleMatch) {
     const query = googleMatch[1].trim();
     reply("Hinahanap ko sa Google ang " + query + ".");
@@ -155,7 +155,7 @@ function runCommand(raw) {
     return;
   }
 
-  const openMatch = command.match(/^(?:buksan|open)\\s+(google|youtube|facebook|messenger)$/i);
+  const openMatch = command.match(/^(?:buksan|open)\s+(google|youtube|facebook|messenger)$/i);
   if (openMatch) {
     const sites = {
       google: "https://www.google.com/",
