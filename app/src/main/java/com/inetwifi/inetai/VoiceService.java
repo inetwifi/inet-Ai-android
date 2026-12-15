@@ -93,7 +93,7 @@ public class VoiceService extends Service implements TextToSpeech.OnInitListener
         String s = q.toLowerCase(Locale.ROOT);
         if (s.isEmpty()) { restart(); return; }
         if (s.matches(".*\\b(kumusta|kamusta|hello|hi|maayong buntag|maayong hapon|maayong gabii)\\b.*")) {
-            say("Kumusta! Ako ang INET AI. Ano ang maitutulong ko?");
+            say("HI BOSS INET! AKO ANG IYONG KONSENSIYA. ANO ANG MAITUTULONG KO?");
         } else if (s.contains("oras") || s.equals("time")) {
             say("Ang oras ngayon ay " + java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT).format(new java.util.Date()));
         } else if (s.contains("petsa") || s.equals("date")) {
