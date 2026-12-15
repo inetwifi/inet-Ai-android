@@ -31,7 +31,9 @@ export async function listProviders(dir, env = process.env) {
   return stored.map(({ secret, ...item }) => ({ ...item, secret, hasApiKey: Boolean(secret), apiKey: decrypt(secret, key) }));
 }
 export async function publicProviders(dir, env = process.env) {
-  return (await listProviders(dir, env)).map(({ apiKey, ...item }) => item);
+  return (await listProviders(dir, env)).map(({ id, name, baseUrl, model, enabled, hasApiKey, createdAt, updatedAt }) => ({
+    id, name, baseUrl, model, enabled, hasApiKey, createdAt, updatedAt
+  }));
 }
 export async function saveProvider(dir, input, env = process.env) {
   const key = keyFrom(env);
