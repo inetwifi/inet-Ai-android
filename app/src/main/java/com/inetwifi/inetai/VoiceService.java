@@ -123,6 +123,7 @@ public class VoiceService extends Service implements TextToSpeech.OnInitListener
     private void askInetBrain(String question) {
         SharedPreferences prefs = getSharedPreferences("MainActivity", MODE_PRIVATE);
         String base = prefs.getString("backend_url", "").trim().replaceAll("/+$", "");
+        String accessToken = prefs.getString("backend_token", "").trim();
         if (base.isEmpty()) {
             say("Hindi ko pa alam ang sagot na iyan, Boss. Kailangan munang ikonekta ang secure AI server sa settings.");
             return;
@@ -138,6 +139,7 @@ public class VoiceService extends Service implements TextToSpeech.OnInitListener
                 connection.setReadTimeout(30000);
                 connection.setDoOutput(true);
                 connection.setRequestProperty("Content-Type", "application/json; charset=utf-8");
+                if (!accessToken.isEmpty()) connection.setRequestProperty("Authorization", "Bearer " + accessToken);
                 JSONObject payload = new JSONObject();
                 payload.put("message", question);
                 payload.put("task", "general");
