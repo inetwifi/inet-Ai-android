@@ -18,7 +18,7 @@ Add at least one provider key. Add two or more to enable failover. Provider keys
 3. Runtime: Node.
 4. Build command: `npm install` (no external packages required).
 5. Start command: `npm start`.
-6. Add provider keys in Render Environment.
+6. Add provider keys in Render Environment. Set a long random `INET_AI_ACCESS_TOKEN` too; enter the same token in the Android app.
 7. Add a persistent disk mounted at `/var/data` and set `DATA_DIR=/var/data` to retain approved knowledge notes across restarts.
 8. Copy the HTTPS service URL into INET AI's Backend URL setting.
 
