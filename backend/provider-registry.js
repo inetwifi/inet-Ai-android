@@ -23,14 +23,12 @@ export function adminAuthorized(req, env = process.env) {
   return Boolean(token && req.headers.authorization === "Bearer " + token);
 }
 export async function listProviders(dir, env = process.env) {
-  try {
-    const key = keyFrom(env);
-    const stored = JSON.parse(await readFile(file(dir), "utf8"));
-    return stored.map(({ secret, ...item }) => ({ ...item, secret, hasApiKey: Boolean(secret), apiKey: decrypt(secret, key) }));
-  } catch (error) {
-    if (error.code === "ENOENT") return [];
-    throw error;
-  }
+  let raw;
+  try { raw = await readFile(file(dir), "utf8"); }
+  catch (error) { if (error.code === "ENOENT") return []; throw error; }
+  const key = keyFrom(env);
+  const stored = JSON.parse(raw);
+  return stored.map(({ secret, ...item }) => ({ ...item, secret, hasApiKey: Boolean(secret), apiKey: decrypt(secret, key) }));
 }
 export async function publicProviders(dir, env = process.env) {
   return (await listProviders(dir, env)).map(({ apiKey, ...item }) => item);
