@@ -1,0 +1,10 @@
+{
+  "name": "INET AI",
+  "short_name": "INET AI",
+  "description": "Voice-enabled INET AI starter app",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#071b2c",
+  "theme_color": "#071b2c",
+  "lang": "fil"
+}
