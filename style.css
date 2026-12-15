@@ -1,0 +1,22 @@
+*{box-sizing:border-box}
+:root{font-family:system-ui,Arial,sans-serif;color-scheme:dark}
+body{margin:0;min-height:100vh;background:radial-gradient(circle at top,#123b59,#071b2c 55%,#030b13);color:#f4fbff;display:grid;place-items:center;padding:20px}
+.app{width:min(100%,520px)}
+header{text-align:center;margin:12px 0 28px}
+.logo{font-size:2rem;font-weight:900;letter-spacing:.12em}
+.logo span{color:#32d6c5}
+header p,.hint,#status{color:#a9c4d4}
+.assistant,.result{background:#102b40dd;border:1px solid #28516a;border-radius:22px;padding:24px;box-shadow:0 16px 45px #0005}
+.assistant{text-align:center}
+.orb{width:100px;height:100px;margin:0 auto 18px;border-radius:50%;display:grid;place-items:center;font-size:3rem;color:#062334;background:linear-gradient(135deg,#49f0d4,#168bd2);box-shadow:0 0 35px #27d9d088}
+h1{font-size:1.35rem;margin:8px 0}
+.mic{width:76px;height:76px;border:0;border-radius:50%;margin:16px 0 8px;background:#20cbb8;color:#052333;font-size:2rem;cursor:pointer}
+.mic.listening{background:#ffbd59}
+.result{margin-top:16px}
+label{display:block;font-weight:700;margin-bottom:9px}
+.command-row{display:flex;gap:8px}
+input{min-width:0;flex:1;border:1px solid #41647a;border-radius:12px;padding:13px;background:#071b2c;color:white;font-size:1rem}
+.command-row button{border:0;border-radius:12px;padding:0 17px;background:#32d6c5;color:#052333;font-weight:800;cursor:pointer}
+#answer{color:#d7e9f2;min-height:48px;line-height:1.5;overflow-wrap:anywhere}
+footer{text-align:center;color:#7695a8;font-size:.8rem;padding:20px}
+button:focus-visible,input:focus-visible{outline:3px solid white;outline-offset:3px}
