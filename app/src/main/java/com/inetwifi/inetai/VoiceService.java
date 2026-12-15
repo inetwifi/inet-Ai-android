@@ -241,6 +241,7 @@ public class VoiceService extends Service implements TextToSpeech.OnInitListener
         new android.os.Handler(getMainLooper()).postDelayed(this::listen, 900);
     }
 
+    @Override public IBinder onBind(Intent intent) { return null; }
     @Override public int onStartCommand(Intent intent, int flags, int startId) { return START_STICKY; }
     @Override public void onDestroy() {
         stopped = true;
