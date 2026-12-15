@@ -2,6 +2,7 @@ import http from "node:http";
 import { readFile, writeFile, mkdir } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { adminAuthorized, listProviders, publicProviders, saveProvider, removeProvider } from "./provider-registry.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.PORT || 8787);
@@ -126,7 +127,8 @@ async function handleChat(input) {
 
   const task = input.task === "coding" || input.task === "research" ? input.task : "general";
   const providers = chooseProviders(task);
-  if (!providers.length) return { status: 503, body: { error: "Walang AI provider na naka-configure. Magdagdag ng API key sa backend environment variables.", code: "NO_PROVIDER" } };
+  const customProviders = (await listProviders(DATA_DIR)).filter(p => p.enabled);
+  if (!providers.length && !customProviders.length) return { status: 503, body: { error: "Walang AI provider na naka-configure. Magdagdag ng provider sa AI Brain Manager.", code: "NO_PROVIDER" } };
 
   const memory = await readMemory();
   const relevant = memory.filter(item => question.toLowerCase().split(/\W+/).some(word => word.length > 3 && (item.text || "").toLowerCase().includes(word))).slice(-5);
@@ -159,6 +161,28 @@ async function handleChat(input) {
       failures.push({ provider, error: String(error.message || error).slice(0, 240) });
     }
   }
+  for (const provider of customProviders) {
+    try {
+      const response = await fetch(provider.baseUrl + "/chat/completions", {
+        method: "POST",
+        headers: { "Authorization": "Bearer " + provider.apiKey, "Content-Type": "application/json" },
+        body: JSON.stringify({ model: provider.model, messages, temperature: 0.35 }),
+        signal: timeoutSignal()
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error?.message || "Provider HTTP " + response.status);
+      const answer = data.choices?.[0]?.message?.content || "";
+      if (!answer.trim()) throw new Error("Empty response");
+      const shouldRemember = input.saveKnowledge === true && question.length < 1500 && answer.length < 5000;
+      if (shouldRemember) {
+        memory.push({ text: "Tanong: " + question + "\nSagot: " + answer, source: provider.name, savedAt: new Date().toISOString(), userApproved: true });
+        await saveMemory(memory);
+      }
+      return { status: 200, body: { answer, provider: provider.name, providerId: provider.id, fallbackUsed: failures.length > 0, failedProviders: failures, remembered: shouldRemember, webResearchUsed: Boolean(webContext) } };
+    } catch (error) {
+      failures.push({ provider: provider.name, error: String(error.message || error).slice(0, 240) });
+    }
+  }
   return { status: 502, body: { error: "Hindi makasagot ang mga naka-configure na AI provider.", code: "ALL_PROVIDERS_FAILED", failedProviders: failures } };
 }
 
@@ -166,6 +190,26 @@ const server = http.createServer(async (req, res) => {
   if (req.method === "OPTIONS") return json(res, 204, {});
   const url = new URL(req.url, "http://localhost");
   if (req.method === "GET" && url.pathname === "/health") return json(res, 200, { ok: true, service: "INET AI Multi-Brain", configuredProviders: chooseProviders(), memoryReady: true });
+  if (req.method === "GET" && url.pathname === "/api/admin/providers") {
+    if (!adminAuthorized(req)) return json(res, 401, { error: "Admin authorization required." });
+    try { return json(res, 200, { providers: await publicProviders(DATA_DIR) }); }
+    catch (error) { return json(res, 503, { error: error.message }); }
+  }
+  if (req.method === "POST" && url.pathname === "/api/admin/providers") {
+    if (!adminAuthorized(req)) return json(res, 401, { error: "Admin authorization required." });
+    try {
+      const saved = await saveProvider(DATA_DIR, await bodyJson(req));
+      return json(res, 201, { provider: saved });
+    } catch (error) { return json(res, 400, { error: error.message || "Invalid provider." }); }
+  }
+  if (req.method === "DELETE" && url.pathname.startsWith("/api/admin/providers/")) {
+    if (!adminAuthorized(req)) return json(res, 401, { error: "Admin authorization required." });
+    try {
+      const id = decodeURIComponent(url.pathname.slice("/api/admin/providers/".length));
+      const removed = await removeProvider(DATA_DIR, id);
+      return json(res, removed ? 200 : 404, { removed });
+    } catch (error) { return json(res, 400, { error: error.message }); }
+  }
   if (req.method === "POST" && url.pathname === "/api/chat") {
     const requiredToken = process.env.INET_AI_ACCESS_TOKEN;
     if (requiredToken && req.headers.authorization !== "Bearer " + requiredToken) return json(res, 401, { error: "Unauthorized." });

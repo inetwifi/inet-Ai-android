@@ -97,7 +97,7 @@ public class MainActivity extends Activity {
         root.addView(remember);
 
         Button save = new Button(this);
-        save.setText("SAVE AI SERVER");
+        save.setText("SAVE SERVER SETTINGS");
         save.setOnClickListener(v -> {
             String url = backendInput.getText().toString().trim().replaceAll("/+$", "");
             if (!url.isEmpty() && !url.startsWith("https://")) {
@@ -108,6 +108,11 @@ public class MainActivity extends Activity {
             status.setText(url.isEmpty() ? "Na-clear ang AI server. Local commands only." : "Na-save ang AI server. I-restart ang listening para gamitin ito.");
         });
         root.addView(save);
+
+        Button brainManager = new Button(this);
+        brainManager.setText("OPEN AI BRAIN MANAGER");
+        brainManager.setOnClickListener(v -> startActivity(new Intent(this, BrainManagerActivity.class)));
+        root.addView(brainManager);
 
         TextView help = new TextView(this);
         help.setText("\nKapag hindi alam ang sagot, awtomatikong susubukan ng INET AI ang mga naka-configure na AI provider sa server. Kailangan ng internet at valid API key sa server.\n\nIkaw ang mag-start at puwedeng mag-pause anumang oras.");
