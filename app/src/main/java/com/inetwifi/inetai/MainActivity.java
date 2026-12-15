@@ -3,45 +3,52 @@ package com.inetwifi.inetai;
 import android.Manifest;
 import android.app.Activity;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.os.Build;
 import android.os.Bundle;
+import android.view.Gravity;
 import android.widget.Button;
+import android.widget.EditText;
 import android.widget.LinearLayout;
+import android.widget.ScrollView;
 import android.widget.TextView;
 
 public class MainActivity extends Activity {
     private TextView status;
+    private EditText backendInput;
     private static final int REQUEST_AUDIO = 21;
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
         getWindow().setStatusBarColor(0xFF071B2C);
         getWindow().setNavigationBarColor(0xFF071B2C);
+
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setPadding(32, 48, 32, 32);
+        root.setPadding(28, 36, 28, 28);
         root.setBackgroundColor(0xFF071B2C);
 
         TextView title = new TextView(this);
         title.setText("INET AI");
         title.setTextColor(0xFF35D9C5);
-        title.setTextSize(32);
-        title.setGravity(17);
+        title.setTextSize(34);
+        title.setGravity(Gravity.CENTER);
         root.addView(title);
 
         TextView subtitle = new TextView(this);
-        subtitle.setText("Filipino • Bisaya • English\nHands-free voice assistant");
+        subtitle.setText("Filipino • Bisaya • English\nAutomatic Multi-Brain Voice Assistant");
         subtitle.setTextColor(0xFFFFFFFF);
         subtitle.setTextSize(17);
-        subtitle.setGravity(17);
+        subtitle.setGravity(Gravity.CENTER);
+        subtitle.setPadding(0, 8, 0, 18);
         root.addView(subtitle);
 
         status = new TextView(this);
-        status.setText("Pindutin ang Start Listening at payagan ang microphone.");
+        status.setText("Microphone naka-pause.");
         status.setTextColor(0xFFFFFFFF);
         status.setTextSize(16);
-        status.setPadding(0, 40, 0, 24);
+        status.setPadding(0, 18, 0, 14);
         root.addView(status);
 
         Button start = new Button(this);
@@ -57,10 +64,39 @@ public class MainActivity extends Activity {
         });
         root.addView(stop);
 
+        TextView backendLabel = new TextView(this);
+        backendLabel.setText("\nAI BRAIN SERVER (HTTPS URL)");
+        backendLabel.setTextColor(0xFFB8D0DE);
+        backendLabel.setTextSize(14);
+        root.addView(backendLabel);
+
+        backendInput = new EditText(this);
+        backendInput.setSingleLine(true);
+        backendInput.setTextSize(14);
+        backendInput.setHint("https://your-inet-ai-server.onrender.com");
+        backendInput.setTextColor(0xFFFFFFFF);
+        backendInput.setHintTextColor(0xFF7894A5);
+        backendInput.setText(getPreferences(MODE_PRIVATE).getString("backend_url", ""));
+        root.addView(backendInput);
+
+        Button save = new Button(this);
+        save.setText("SAVE AI SERVER");
+        save.setOnClickListener(v -> {
+            String url = backendInput.getText().toString().trim().replaceAll("/+$", "");
+            if (!url.isEmpty() && !url.startsWith("https://")) {
+                status.setText("Security: HTTPS URL lang ang puwedeng gamitin.");
+                return;
+            }
+            getPreferences(MODE_PRIVATE).edit().putString("backend_url", url).apply();
+            status.setText(url.isEmpty() ? "Na-clear ang AI server. Local commands only." : "Na-save ang AI server. I-restart ang listening para gamitin ito.");
+        });
+        root.addView(save);
+
         TextView help = new TextView(this);
-        help.setText("\nSubukan: “Kumusta”, “Anong oras?”, “Buksan ang YouTube”, “Hanapin sa Google ang panahon sa Cebu”.\n\nMay permanenteng notification habang nakikinig. Hindi ito palihim na nakikinig. Para sa safety, ikaw ang mag-start at puwedeng mag-pause anumang oras.");
+        help.setText("\nKapag hindi alam ang sagot, awtomatikong susubukan ng INET AI ang mga naka-configure na AI provider sa server. Kailangan ng internet at valid API key sa server.\n\nIkaw ang mag-start at puwedeng mag-pause anumang oras.");
         help.setTextColor(0xFFB8D0DE);
         help.setTextSize(14);
+        help.setPadding(0, 14, 0, 0);
         root.addView(help);
         setContentView(root);
     }
@@ -80,7 +116,7 @@ public class MainActivity extends Activity {
     private void startVoiceService() {
         Intent intent = new Intent(this, VoiceService.class);
         if (Build.VERSION.SDK_INT >= 26) startForegroundService(intent); else startService(intent);
-        status.setText("Sinimulan ang INET AI. Tingnan ang notification para sa listening status.");
+        status.setText("INET AI listening. Automatic Multi-Brain mode is ready when a server is configured.");
     }
 
     @Override public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] results) {
