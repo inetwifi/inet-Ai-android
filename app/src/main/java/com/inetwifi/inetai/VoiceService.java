@@ -6,6 +6,7 @@ import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.app.Service;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.content.pm.ServiceInfo;
 import android.content.pm.ApplicationInfo;
@@ -16,6 +17,14 @@ import android.speech.RecognitionListener;
 import android.speech.RecognizerIntent;
 import android.speech.SpeechRecognizer;
 import android.speech.tts.TextToSpeech;
+import org.json.JSONObject;
+import java.io.BufferedReader;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Locale;
 
@@ -93,7 +102,7 @@ public class VoiceService extends Service implements TextToSpeech.OnInitListener
         String s = q.toLowerCase(Locale.ROOT);
         if (s.isEmpty()) { restart(); return; }
         if (s.matches(".*\\b(kumusta|kamusta|hello|hi|maayong buntag|maayong hapon|maayong gabii)\\b.*")) {
-            say("HI BOSS INET! AKO ANG IYONG KONSENSIYA. ANO ANG MAITUTULONG KO?");
+            say("HI BOSS INET AKO ANG EYONG KONSINSYA ANONG MA E TOTOLONG KO");
         } else if (s.contains("oras") || s.equals("time")) {
             say("Ang oras ngayon ay " + java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT).format(new java.util.Date()));
         } else if (s.contains("petsa") || s.equals("date")) {
@@ -106,11 +115,55 @@ public class VoiceService extends Service implements TextToSpeech.OnInitListener
             Intent web = new Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com/search?q=" + Uri.encode(query)));
             web.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             startActivity(web);
-        } else if (s.matches(".*\\d+.*(plus|dagdag|minus|times|multiply|multiplied by).*\\d+.*")) {
-            say("Nakuha ko ang utos mo, pero gamitin muna ang calculator sa app para sa math.");
         } else {
-            say("Narinig ko: " + q + ". Hindi pa suportado ang utos na iyan sa libreng local version.");
+            askInetBrain(q);
         }
+    }
+
+    private void askInetBrain(String question) {
+        SharedPreferences prefs = getSharedPreferences("MainActivity", MODE_PRIVATE);
+        String base = prefs.getString("backend_url", "").trim().replaceAll("/+$", "");
+        if (base.isEmpty()) {
+            say("Hindi ko pa alam ang sagot na iyan, Boss. Kailangan munang ikonekta ang secure AI server sa settings.");
+            return;
+        }
+        speaking = true;
+        new Thread(() -> {
+            HttpURLConnection connection = null;
+            try {
+                URL url = new URL(base + "/api/chat");
+                connection = (HttpURLConnection) url.openConnection();
+                connection.setRequestMethod("POST");
+                connection.setConnectTimeout(10000);
+                connection.setReadTimeout(30000);
+                connection.setDoOutput(true);
+                connection.setRequestProperty("Content-Type", "application/json; charset=utf-8");
+                JSONObject payload = new JSONObject();
+                payload.put("message", question);
+                payload.put("task", "general");
+                payload.put("useWeb", true);
+                payload.put("saveKnowledge", false);
+                byte[] bytes = payload.toString().getBytes(StandardCharsets.UTF_8);
+                try (OutputStream out = connection.getOutputStream()) { out.write(bytes); }
+                int code = connection.getResponseCode();
+                InputStream stream = code >= 200 && code < 300 ? connection.getInputStream() : connection.getErrorStream();
+                StringBuilder response = new StringBuilder();
+                try (BufferedReader reader = new BufferedReader(new InputStreamReader(stream, StandardCharsets.UTF_8))) {
+                    String line;
+                    while ((line = reader.readLine()) != null) response.append(line);
+                }
+                JSONObject result = new JSONObject(response.toString());
+                String answer = result.optString("answer", "");
+                if (answer.isEmpty()) answer = result.optString("error", "Wala pang available na AI provider.");
+                String spoken = answer;
+                new android.os.Handler(getMainLooper()).post(() -> say(spoken));
+            } catch (Exception error) {
+                String message = "Hindi ko makontak ang AI server. Tingnan ang internet at server URL.";
+                new android.os.Handler(getMainLooper()).post(() -> say(message));
+            } finally {
+                if (connection != null) connection.disconnect();
+            }
+        }).start();
     }
 
     private void launchApp(String command) {
@@ -156,8 +209,7 @@ public class VoiceService extends Service implements TextToSpeech.OnInitListener
                     startActivity(launch);
                 }
             } catch (Exception ignored) {
-                android.os.Handler h = new android.os.Handler(getMainLooper());
-                h.post(() -> say("Hindi ko mabuksan ang " + appName + "."));
+                new android.os.Handler(getMainLooper()).post(() -> say("Hindi ko mabuksan ang " + appName + "."));
             }
         }, 700);
     }
@@ -169,13 +221,17 @@ public class VoiceService extends Service implements TextToSpeech.OnInitListener
     }
 
     private void say(String text) {
-        if (tts == null || !ready) { restart(); return; }
         speaking = true;
+        if (tts == null || !ready) {
+            speaking = false;
+            restart();
+            return;
+        }
         tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "inet_ai_reply");
         new android.os.Handler(getMainLooper()).postDelayed(() -> {
             speaking = false;
             restart();
-        }, Math.max(1800, text.length() * 75L));
+        }, Math.max(2200, text.length() * 75L));
     }
 
     private void restart() {
@@ -190,5 +246,4 @@ public class VoiceService extends Service implements TextToSpeech.OnInitListener
         if (tts != null) { tts.stop(); tts.shutdown(); }
         super.onDestroy();
     }
-    @Override public IBinder onBind(Intent intent) { return null; }
 }
