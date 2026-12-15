@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="tl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#071b2c">
+  <title>INET AI</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main class="app">
+    <header><div class="logo">INET <span>AI</span></div><p>Your voice assistant</p></header>
+    <section class="assistant">
+      <div class="orb" aria-hidden="true">✦</div>
+      <h1>Kumusta! Ako ang INET AI.</h1>
+      <p id="status" role="status">Pindutin ang mikropono at sabihin ang utos mo.</p>
+      <button id="micButton" class="mic" type="button" aria-label="Magsalita">🎙️</button>
+      <p class="hint">Halimbawa: “Hanapin sa Google ang weather sa Cebu.”</p>
+    </section>
+    <section class="result">
+      <label for="command">Utos mo</label>
+      <div class="command-row"><input id="command" type="text" placeholder="Sabihin o i-type ang utos"><button id="sendButton" type="button">Gawin</button></div>
+      <p id="answer" aria-live="polite">Handa akong tumulong.</p>
+    </section>
+    <footer>INET AI • Version 1</footer>
+  </main>
+  <script src="app.js"></script>
+</body>
+</html>
