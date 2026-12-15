@@ -9,6 +9,7 @@ import android.os.Build;
 import android.os.Bundle;
 import android.view.Gravity;
 import android.widget.Button;
+import android.widget.CheckBox;
 import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
@@ -89,6 +90,12 @@ public class MainActivity extends Activity {
         tokenInput.setText(getPreferences(MODE_PRIVATE).getString("backend_token", ""));
         root.addView(tokenInput);
 
+        CheckBox remember = new CheckBox(this);
+        remember.setText("Save AI answers to learning memory (optional)");
+        remember.setTextColor(0xFFB8D0DE);
+        remember.setChecked(getPreferences(MODE_PRIVATE).getBoolean("save_knowledge", false));
+        root.addView(remember);
+
         Button save = new Button(this);
         save.setText("SAVE AI SERVER");
         save.setOnClickListener(v -> {
@@ -97,7 +104,7 @@ public class MainActivity extends Activity {
                 status.setText("Security: HTTPS URL lang ang puwedeng gamitin.");
                 return;
             }
-            getPreferences(MODE_PRIVATE).edit().putString("backend_url", url).putString("backend_token", tokenInput.getText().toString().trim()).apply();
+            getPreferences(MODE_PRIVATE).edit().putString("backend_url", url).putString("backend_token", tokenInput.getText().toString().trim()).putBoolean("save_knowledge", remember.isChecked()).apply();
             status.setText(url.isEmpty() ? "Na-clear ang AI server. Local commands only." : "Na-save ang AI server. I-restart ang listening para gamitin ito.");
         });
         root.addView(save);
