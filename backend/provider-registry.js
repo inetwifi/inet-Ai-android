@@ -26,7 +26,7 @@ export async function listProviders(dir, env = process.env) {
   try {
     const key = keyFrom(env);
     const stored = JSON.parse(await readFile(file(dir), "utf8"));
-    return stored.map(({ secret, ...item }) => ({ ...item, hasApiKey: Boolean(secret), apiKey: decrypt(secret, key) }));
+    return stored.map(({ secret, ...item }) => ({ ...item, secret, hasApiKey: Boolean(secret), apiKey: decrypt(secret, key) }));
   } catch (error) {
     if (error.code === "ENOENT") return [];
     throw error;
