@@ -191,27 +191,64 @@ public class VoiceService extends Service implements TextToSpeech.OnInitListener
             web.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             startActivity(web);
         } else {
-            openChatGPTForQuestion();
+            askInetBrain(q);
         }
     }
 
-    private void openChatGPTForQuestion() {
-        say("Binubuksan ko ang ChatGPT. Doon mo itanong ang gusto mong malaman, Boss.");
-        mainHandler.postDelayed(() -> {
+    // ChatGPT is accessed server-side. The provider API key is never stored in this APK.
+    private void askInetBrain(String question) {
+        SharedPreferences prefs = getSharedPreferences("MainActivity", MODE_PRIVATE);
+        String base = prefs.getString("backend_url", "").trim().replaceAll("/+$", "");
+        String accessToken = prefs.getString("backend_token", "").trim();
+        if (base.isEmpty() || accessToken.isEmpty()) {
+            say("Boss, kailangan munang i-save ang private AI server URL at access token sa INET AI settings.");
+            return;
+        }
+        speaking = true;
+        new Thread(() -> {
+            HttpURLConnection connection = null;
             try {
-                Intent app = getPackageManager().getLaunchIntentForPackage("com.openai.chatgpt");
-                if (app != null) {
-                    app.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                    startActivity(app);
-                } else {
-                    Intent web = new Intent(Intent.ACTION_VIEW, Uri.parse("https://chatgpt.com/"));
-                    web.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                    startActivity(web);
+                URL url = new URL(base + "/api/chat");
+                connection = (HttpURLConnection) url.openConnection();
+                connection.setRequestMethod("POST");
+                connection.setConnectTimeout(20000);
+                connection.setReadTimeout(90000);
+                connection.setDoOutput(true);
+                connection.setRequestProperty("Content-Type", "application/json; charset=utf-8");
+                connection.setRequestProperty("Authorization", "Bearer " + accessToken);
+
+                JSONObject payload = new JSONObject();
+                payload.put("message", question);
+                payload.put("task", "general");
+                payload.put("useWeb", true);
+                payload.put("saveKnowledge", false);
+                byte[] bytes = payload.toString().getBytes(StandardCharsets.UTF_8);
+                try (OutputStream out = connection.getOutputStream()) { out.write(bytes); }
+
+                int code = connection.getResponseCode();
+                InputStream stream = code >= 200 && code < 300 ? connection.getInputStream() : connection.getErrorStream();
+                StringBuilder response = new StringBuilder();
+                try (BufferedReader reader = new BufferedReader(new InputStreamReader(stream, StandardCharsets.UTF_8))) {
+                    String line;
+                    while ((line = reader.readLine()) != null) response.append(line);
                 }
+                JSONObject result = new JSONObject(response.toString());
+                String answer = result.optString("answer", "").trim();
+                if (answer.isEmpty()) {
+                    String error = result.optString("error", "Walang sagot na natanggap mula sa AI brain server.");
+                    answer = "Pasensya na Boss. " + error;
+                }
+                if (code < 200 || code >= 300) {
+                    answer = "May problema sa AI server. " + answer;
+                }
+                final String spokenAnswer = answer;
+                mainHandler.post(() -> say(spokenAnswer));
             } catch (Exception error) {
-                say("Hindi ko mabuksan ang ChatGPT. I-install ang official ChatGPT app o tingnan ang internet.");
+                mainHandler.post(() -> say("Hindi ko makuha ang sagot mula sa ChatGPT brain. Pakisuri ang internet at server connection."));
+            } finally {
+                if (connection != null) connection.disconnect();
             }
-        }, 900);
+        }).start();
     }
 
     private void launchApp(String command) {
