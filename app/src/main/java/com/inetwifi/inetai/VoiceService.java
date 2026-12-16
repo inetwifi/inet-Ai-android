@@ -219,7 +219,9 @@ public class VoiceService extends Service implements TextToSpeech.OnInitListener
 
                 JSONObject payload = new JSONObject();
                 payload.put("message", question);
-                payload.put("task", "general");
+                String lowerQuestion = question.toLowerCase(java.util.Locale.ROOT);
+                boolean codingTask = lowerQuestion.matches("(?s).*(program|programming|code|coding|java|kotlin|python|javascript|html|css|android app|apk|website|web app|script|debug|error sa code|gumawa ng app|gumawa ng program| gumawa ng website).*");
+                payload.put("task", codingTask ? "coding" : "general");
                 payload.put("useWeb", true);
                 payload.put("saveKnowledge", false);
                 byte[] bytes = payload.toString().getBytes(StandardCharsets.UTF_8);
