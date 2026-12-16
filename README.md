@@ -1,28 +1,22 @@
-# INET AI — Starter Version 1
+# INET AI — ChatGPT Launcher
 
-A simple Filipino voice-command web app that can be hosted with GitHub Pages.
+INET AI is a lightweight Android voice launcher for the official ChatGPT app.
 
-## Included
-- Microphone button using browser speech recognition.
-- Filipino (fil-PH) speech recognition and spoken responses.
-- Basic greeting and current-time commands.
-- Google search by voice or typed command.
-- Installable web app metadata and a basic offline cache foundation.
+## What it does
+- Opens the installed official ChatGPT Android app with the **OPEN CHATGPT** button.
+- If ChatGPT is not installed, opens https://chatgpt.com/ in the browser.
+- Voice assistant supports Filipino, Bisaya, and English recognition where the device speech service supports them.
+- Say **“Open ChatGPT”** to launch ChatGPT by voice.
+- Other general spoken questions open ChatGPT so the user can ask there.
+- Keeps the custom INET AI greeting: “HI BOSS INET AKO ANG EYONG KONSINSYA ANONG MA E TOTOLONG KO”.
 
-## Important limitation
-This is a starter voice assistant, not yet a full conversational AI. Google search opens search results; it does not read web pages or generate AI answers. A secure AI backend/API connection is a later step. Never put a private API key in browser JavaScript.
+## Important: what this version does not do
+This version does **not** embed ChatGPT inside INET AI and does not send questions to the OpenAI API. It opens the official ChatGPT app or website. Sign in to ChatGPT there. A ChatGPT subscription or API key is not included with this Android launcher.
 
-## Publish with GitHub Pages
-1. Open repository Settings → Pages.
-2. Under Build and deployment, choose Deploy from a branch.
-3. Select branch main and folder /(root), then Save.
-4. Wait for the Pages URL to appear.
+## Android permissions
+- Microphone permission is required for voice commands.
+- Notification permission is requested on Android 13+ so the foreground voice service can show its status.
+- To use the app-launch button, install the official ChatGPT app from Google Play. The website fallback works in a browser.
 
-## Use on Android
-Open the published HTTPS site in Chrome and allow microphone permission. Speech recognition support varies by browser and device.
-
-## Example commands
-- Kumusta
-- Anong oras na
-- Hanapin sa Google ang weather sa Cebu
-- Search sa Google MikroTik RouterOS
+## Build
+Open the project in Android Studio and build the app using the Android Gradle plugin configuration in `app/build.gradle`.
