@@ -214,56 +214,6 @@ public class VoiceService extends Service implements TextToSpeech.OnInitListener
         }, 900);
     }
 
-    private void askInetBrain(String question) {
-        SharedPreferences prefs = getSharedPreferences("MainActivity", MODE_PRIVATE);
-        String base = prefs.getString("backend_url", "").trim().replaceAll("/+$", "");
-        String accessToken = prefs.getString("backend_token", "").trim();
-        if (base.isEmpty()) {
-            say("Hindi ko pa alam ang sagot na iyan, Boss. Kailangan munang ikonekta ang secure AI server sa settings.");
-            return;
-        }
-        speaking = true;
-        new Thread(() -> {
-            HttpURLConnection connection = null;
-            try {
-                URL url = new URL(base + "/api/chat");
-                connection = (HttpURLConnection) url.openConnection();
-                connection.setRequestMethod("POST");
-                connection.setConnectTimeout(15000);
-                connection.setReadTimeout(45000);
-                connection.setDoOutput(true);
-                connection.setRequestProperty("Content-Type", "application/json; charset=utf-8");
-                if (!accessToken.isEmpty()) connection.setRequestProperty("Authorization", "Bearer " + accessToken);
-                JSONObject payload = new JSONObject();
-                payload.put("message", question);
-                payload.put("task", "general");
-                payload.put("useWeb", false);
-                payload.put("saveKnowledge", prefs.getBoolean("save_knowledge", false));
-                byte[] bytes = payload.toString().getBytes(StandardCharsets.UTF_8);
-                try (OutputStream out = connection.getOutputStream()) { out.write(bytes); }
-                int code = connection.getResponseCode();
-                InputStream stream = code >= 200 && code < 300 ? connection.getInputStream() : connection.getErrorStream();
-                StringBuilder response = new StringBuilder();
-                try (BufferedReader reader = new BufferedReader(new InputStreamReader(stream, StandardCharsets.UTF_8))) {
-                    String line;
-                    while ((line = reader.readLine()) != null) response.append(line);
-                }
-                JSONObject result = new JSONObject(response.toString());
-                String answer = result.optString("answer", "");
-                if (answer.isEmpty()) {
-                    String error = result.optString("error", "Wala pang available na AI provider.");
-                    answer = "Pasensya na Boss. " + error;
-                }
-                String spoken = answer;
-                mainHandler.post(() -> say(spoken));
-            } catch (Exception error) {
-                mainHandler.post(() -> say("Hindi ko makontak ang AI server. Tingnan ang internet, access token at server URL."));
-            } finally {
-                if (connection != null) connection.disconnect();
-            }
-        }).start();
-    }
-
     private void launchApp(String command) {
         String requested = command.replaceFirst("(?i)^(buksan|open|i-open|ablihan|ablihi)\\s+", "").trim();
         String target = normalizeAppName(requested);
