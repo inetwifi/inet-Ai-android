@@ -8,20 +8,21 @@ import { listProviders, publicProviders, removeProvider, saveProvider } from "./
 
 const encryptionEnv = { PROVIDER_ENCRYPTION_KEY: "a".repeat(64) };
 
-test("automatic router selects only configured providers in task order", () => {
+test("automatic router selects configured providers with free providers first", () => {
   const env = { GROQ_API_KEY: "g", GEMINI_API_KEY: "m", DEEPSEEK_API_KEY: "d" };
-  assert.deepEqual(chooseProviders("general", env), ["groq", "gemini", "deepseek"]);
-  assert.deepEqual(chooseProviders("coding", env), ["deepseek", "groq", "gemini"]);
-  assert.deepEqual(chooseProviders("research", env), ["gemini", "groq", "deepseek"]);
+  const expected = ["groq", "gemini", "deepseek"];
+  assert.deepEqual(chooseProviders("general", env), expected);
+  assert.deepEqual(chooseProviders("coding", env), expected);
+  assert.deepEqual(chooseProviders("research", env), expected);
 });
 
 test("router returns no providers when no API keys are configured", () => {
   assert.deepEqual(chooseProviders("general", {}), []);
 });
 
-test("router supports all configured provider adapters", () => {
+test("router keeps OpenAI as an optional fallback after free providers", () => {
   const env = { OPENAI_API_KEY: "a", GROQ_API_KEY: "b", GEMINI_API_KEY: "c", ANTHROPIC_API_KEY: "d", DEEPSEEK_API_KEY: "e" };
-  assert.deepEqual(chooseProviders("general", env), ["openai", "groq", "gemini", "claude", "deepseek"]);
+  assert.deepEqual(chooseProviders("general", env), ["groq", "gemini", "openai", "deepseek", "claude"]);
 });
 
 test("custom provider credentials are encrypted at rest and never returned publicly", async () => {
