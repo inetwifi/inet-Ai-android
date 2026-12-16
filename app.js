@@ -179,7 +179,7 @@ function runCommand(raw) {
     return;
   }
 
-  if (/^(hello|hi|hey|kumusta|kamusta|maayong buntag|maayong hapon|maayong gabii|good morning|good afternoon|good evening)\b/.test(lower)) {
+  if (/^(hello|hi|hey|kumusta|kamusta|kumosta|maayong buntag|maayong hapon|maayong gabii|good morning|good afternoon|good evening)\b/.test(lower)) {
     reply("HI BOSS INET AKO ANG EYONG KONSINSYA ANONG MA E TOTOLONG KO");
     return;
   }
