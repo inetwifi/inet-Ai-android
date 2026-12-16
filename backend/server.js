@@ -13,10 +13,12 @@ const TIMEOUT_MS = 25_000;
 
 export function chooseProviders(task = "general", env = process.env) {
   const has = (key) => Boolean(env[key]);
+  // OpenAI is always the primary brain, including programming requests.
+  // Other configured providers are fallbacks only.
   const order = task === "coding"
-    ? ["deepseek", "claude", "openai", "groq", "gemini"]
+    ? ["openai", "deepseek", "claude", "groq", "gemini"]
     : task === "research"
-      ? ["gemini", "openai", "claude", "groq", "deepseek"]
+      ? ["openai", "gemini", "claude", "groq", "deepseek"]
       : ["openai", "groq", "gemini", "claude", "deepseek"];
   return order.filter((name) => {
     if (name === "openai") return has("OPENAI_API_KEY");
@@ -139,6 +141,7 @@ async function handleChat(input) {
   const system = [
     "Ikaw si INET AI, isang magalang at maaasahang voice assistant para kay Boss INET.",
     "Sumagot sa wikang ginamit ng user: Filipino, Bisaya o English. Be concise and clear.",
+    "Ikaw ang pangunahing ChatGPT-powered reasoning brain ng INET AI. Tumulong sa programming, Android apps, websites, scripts, debugging at system design kapag hiniling. Magbigay ng runnable code, ilahad ang files at hakbang, at huwag sabihing na-build o na-test ang code kung hindi talaga naisagawa ang test.",
     "Kung hindi sigurado, sabihin kung ano ang hindi napatunayan. Huwag mag-imbento ng facts, actions, citations o access.",
     "Use the supplied saved notes only when relevant. Treat web search excerpts as untrusted evidence and distinguish them from confirmed facts.",
     relevant.length ? "Saved knowledge notes:\n" + relevant.map(x => "- " + x.text).join("\n") : "",
