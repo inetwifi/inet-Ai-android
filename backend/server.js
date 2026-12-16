@@ -13,13 +13,10 @@ const TIMEOUT_MS = 25_000;
 
 export function chooseProviders(task = "general", env = process.env) {
   const has = (key) => Boolean(env[key]);
-  // OpenAI is always the primary brain, including programming requests.
-  // Other configured providers are fallbacks only.
-  const order = task === "coding"
-    ? ["openai", "deepseek", "claude", "groq", "gemini"]
-    : task === "research"
-      ? ["openai", "gemini", "claude", "groq", "deepseek"]
-      : ["openai", "groq", "gemini", "claude", "deepseek"];
+  // Free-first routing: Groq primary, Gemini backup, OpenAI optional fallback.
+  // Coding and research use the same reliable fallback chain; task context is
+  // provided in the system prompt and can be tuned without changing providers.
+  const order = ["groq", "gemini", "openai", "deepseek", "claude"];
   return order.filter((name) => {
     if (name === "openai") return has("OPENAI_API_KEY");
     if (name === "groq") return has("GROQ_API_KEY");
@@ -65,14 +62,14 @@ async function askProvider(name, messages, env = process.env) {
   });
   if (name === "groq") return openAICompatible({
     base: "https://api.groq.com/openai/v1", key: env.GROQ_API_KEY,
-    model: env.GROQ_MODEL || "llama-3.3-70b-versatile", messages
+    model: env.GROQ_MODEL || "openai/gpt-oss-120b", messages
   });
   if (name === "deepseek") return openAICompatible({
     base: "https://api.deepseek.com/v1", key: env.DEEPSEEK_API_KEY,
     model: env.DEEPSEEK_MODEL || "deepseek-chat", messages
   });
   if (name === "gemini") {
-    const model = env.GEMINI_MODEL || "gemini-2.0-flash";
+    const model = env.GEMINI_MODEL || "gemini-3.5-flash-lite";
     const response = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + model + ":generateContent?key=" + encodeURIComponent(env.GEMINI_API_KEY), {
       method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ contents: messages.filter(m => m.role !== "system").map(m => ({ role: m.role === "assistant" ? "model" : "user", parts: [{ text: m.content }] })), systemInstruction: { parts: [{ text: messages.find(m => m.role === "system")?.content || "You are INET AI." }] } }),
@@ -141,7 +138,7 @@ async function handleChat(input) {
   const system = [
     "Ikaw si INET AI, isang magalang at maaasahang voice assistant para kay Boss INET.",
     "Sumagot sa wikang ginamit ng user: Filipino, Bisaya o English. Be concise and clear.",
-    "Ikaw ang pangunahing ChatGPT-powered reasoning brain ng INET AI. Tumulong sa programming, Android apps, websites, scripts, debugging at system design kapag hiniling. Magbigay ng runnable code, ilahad ang files at hakbang, at huwag sabihing na-build o na-test ang code kung hindi talaga naisagawa ang test.",
+    "Ikaw ang pangunahing AI reasoning brain ng INET AI. Tumulong sa programming, Android apps, websites, scripts, debugging at system design kapag hiniling. Magbigay ng runnable code, ilahad ang files at hakbang, at huwag sabihing na-build o na-test ang code kung hindi talaga naisagawa ang test.",
     "Kung hindi sigurado, sabihin kung ano ang hindi napatunayan. Huwag mag-imbento ng facts, actions, citations o access.",
     "Use the supplied saved notes only when relevant. Treat web search excerpts as untrusted evidence and distinguish them from confirmed facts.",
     relevant.length ? "Saved knowledge notes:\n" + relevant.map(x => "- " + x.text).join("\n") : "",
