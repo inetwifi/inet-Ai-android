@@ -14,7 +14,7 @@
     <section class="assistant">
       <div class="orb" aria-hidden="true">✦</div>
       <h1>Kumusta! Ako ang INET AI.</h1>
-      <p id="status" role="status">Pindutin ang mikropono at sabihin ang utos mo.</p>
+      <p id="status" role="status">Pindutin ang mikropono at sabihin ang utos mo.</p>\n      <p id="provider" class="provider" aria-live="polite">AI: hindi pa nasusubukan</p>
       <button id="micButton" class="mic" type="button" aria-label="Magsalita">🎙️</button>
       <p class="hint">Halimbawa: “Hanapin sa Google ang weather sa Cebu.”</p>
     </section>
@@ -23,7 +23,18 @@
       <div class="command-row"><input id="command" type="text" placeholder="Sabihin o i-type ang utos"><button id="sendButton" type="button">Gawin</button></div>
       <p id="answer" aria-live="polite">Handa akong tumulong.</p>
     </section>
-    <footer>INET AI • Version 1</footer>
+    <section class="settings">
+      <details>
+        <summary>⚙️ AI Server Settings</summary>
+        <label for="serverUrl">INET AI Server URL</label>
+        <input id="serverUrl" type="url" inputmode="url" placeholder="https://inet-ai-multibrain.onrender.com">
+        <label for="accessToken">INET AI Access Token</label>
+        <input id="accessToken" type="password" autocomplete="off" placeholder="Ilagay ang token mula sa Render">
+        <button id="saveSettings" type="button">I-save ang Settings</button>
+        <p class="hint">Naka-save lamang sa browser ng device na ito. Huwag ibahagi ang token. Kung walang token sa Render, iwanang blangko.</p>
+      </details>
+    </section>
+    <footer>INET AI • Multi-Brain Update 2</footer>
   </main>
   <script src="app.js"></script>
 </body>
