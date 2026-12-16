@@ -5,6 +5,68 @@ const sendButton = document.getElementById("sendButton");
 const commandInput = document.getElementById("command");
 const statusText = document.getElementById("status");
 const answerText = document.getElementById("answer");
+const serverUrlInput = document.getElementById("serverUrl");
+const accessTokenInput = document.getElementById("accessToken");
+const saveSettingsButton = document.getElementById("saveSettings");
+const providerText = document.getElementById("provider");
+const DEFAULT_SERVER_URL = "https://inet-ai-multibrain.onrender.com";
+let chatBusy = false;
+
+function loadSettings() {
+  if (serverUrlInput) serverUrlInput.value = localStorage.getItem("inetAiServerUrl") || DEFAULT_SERVER_URL;
+  if (accessTokenInput) accessTokenInput.value = localStorage.getItem("inetAiAccessToken") || "";
+}
+function saveSettings() {
+  const url = (serverUrlInput?.value || DEFAULT_SERVER_URL).trim().replace(/\\/+$/, "");
+  if (!/^https:\\/\\//i.test(url)) {
+    setStatus("Dapat HTTPS ang server URL.");
+    return;
+  }
+  localStorage.setItem("inetAiServerUrl", url);
+  localStorage.setItem("inetAiAccessToken", (accessTokenInput?.value || "").trim());
+  setStatus("Na-save ang INET AI server settings sa device na ito.");
+}
+if (saveSettingsButton) saveSettingsButton.addEventListener("click", saveSettings);
+loadSettings();
+
+async function askInetAI(message) {
+  if (chatBusy) return;
+  const serverUrl = localStorage.getItem("inetAiServerUrl") || DEFAULT_SERVER_URL;
+  const token = localStorage.getItem("inetAiAccessToken") || "";
+  chatBusy = true;
+  if (sendButton) sendButton.disabled = true;
+  if (micButton) micButton.disabled = true;
+  setStatus("Kumokonekta sa INET AI Multi-Brain...");
+  if (providerText) providerText.textContent = "AI: kumokonekta";
+  try {
+    const headers = { "Content-Type": "application/json" };
+    if (token) headers.Authorization = "Bearer " + token;
+    const response = await fetch(serverUrl + "/api/chat", {
+      method: "POST", headers,
+      body: JSON.stringify({ message, task: "general", useWeb: false, saveKnowledge: false }),
+      signal: AbortSignal.timeout(35000)
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      const detail = data.error || ("HTTP " + response.status);
+      throw new Error(response.status === 401
+        ? "Hindi tugma ang Access Token. Ilagay ang parehong INET_AI_ACCESS_TOKEN na nasa Render."
+        : detail);
+    }
+    if (!data.answer) throw new Error("Walang natanggap na sagot mula sa AI.");
+    if (providerText) providerText.textContent = "AI provider: " + (data.provider || "connected") + (data.fallbackUsed ? " (fallback)" : "");
+    setStatus(data.fallbackUsed ? "Nakakonekta. Gumamit ng backup AI provider." : "Nakakonekta sa INET AI.");
+    reply(data.answer);
+  } catch (error) {
+    if (providerText) providerText.textContent = "AI: offline";
+    setStatus("Hindi makakonekta sa AI: " + error.message);
+    reply("Pasensya na Boss INET, hindi ako makakonekta sa AI server ngayon. Tingnan ang internet at server settings, pagkatapos subukan ulit.");
+  } finally {
+    chatBusy = false;
+    if (sendButton) sendButton.disabled = false;
+    if (micButton) micButton.disabled = false;
+  }
+}
 
 const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
 let recognition = null;
@@ -118,7 +180,7 @@ function runCommand(raw) {
   }
 
   if (/^(hello|hi|hey|kumusta|kamusta|maayong buntag|maayong hapon|maayong gabii|good morning|good afternoon|good evening)\b/.test(lower)) {
-    reply("Kumusta! Maayong adlaw! Ako ang INET AI. Ano ang maitutulong ko?");
+    reply("HI BOSS INET AKO ANG EYONG KONSINSYA ANONG MA E TOTOLONG KO");
     return;
   }
 
@@ -128,7 +190,7 @@ function runCommand(raw) {
   }
 
   if (/^(tulong|help|ano ang kaya mo|unsa imong mahimo|what can you do)\??$/.test(lower)) {
-    reply("Sa libreng bersyon, kaya kong sumagot sa simpleng pagbati, sabihin ang oras at petsa, magkalkula, at magbukas ng Google kapag inutusan mo. Hindi pa ako nakakonekta sa online AI na kayang sumagot sa lahat ng tanong.");
+    reply("Ako si INET AI. Nakakonekta ako sa online AI brain kapag tama ang server URL at access token. Kaya kong tumulong sa tanong, programming, research, at iba pang gawain.");
     return;
   }
 
@@ -169,7 +231,7 @@ function runCommand(raw) {
     return;
   }
 
-  reply("Narinig ko: " + command + ". Pasensya na, limitado pa ang libreng INET AI at hindi pa nakakonekta sa online AI. Subukan mong sabihin: oras, petsa, magkalkula, tulong, o hanapin sa Google ang isang bagay.");
+  askInetAI(command);
 }
 
 function showRecognitionError(error) {
