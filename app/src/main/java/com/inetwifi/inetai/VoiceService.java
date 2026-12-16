@@ -191,8 +191,27 @@ public class VoiceService extends Service implements TextToSpeech.OnInitListener
             web.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             startActivity(web);
         } else {
-            askInetBrain(q);
+            openChatGPTForQuestion();
         }
+    }
+
+    private void openChatGPTForQuestion() {
+        say("Binubuksan ko ang ChatGPT. Doon mo itanong ang gusto mong malaman, Boss.");
+        mainHandler.postDelayed(() -> {
+            try {
+                Intent app = getPackageManager().getLaunchIntentForPackage("com.openai.chatgpt");
+                if (app != null) {
+                    app.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                    startActivity(app);
+                } else {
+                    Intent web = new Intent(Intent.ACTION_VIEW, Uri.parse("https://chatgpt.com/"));
+                    web.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                    startActivity(web);
+                }
+            } catch (Exception error) {
+                say("Hindi ko mabuksan ang ChatGPT. I-install ang official ChatGPT app o tingnan ang internet.");
+            }
+        }, 900);
     }
 
     private void askInetBrain(String question) {
