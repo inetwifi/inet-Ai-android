@@ -12,11 +12,14 @@ import android.content.pm.ServiceInfo;
 import android.content.pm.ApplicationInfo;
 import android.net.Uri;
 import android.os.Build;
+import android.os.Handler;
 import android.os.IBinder;
+import android.os.Looper;
 import android.speech.RecognitionListener;
 import android.speech.RecognizerIntent;
 import android.speech.SpeechRecognizer;
 import android.speech.tts.TextToSpeech;
+import android.speech.tts.UtteranceProgressListener;
 import org.json.JSONObject;
 import java.io.BufferedReader;
 import java.io.InputStream;
@@ -30,11 +33,17 @@ import java.util.Locale;
 
 public class VoiceService extends Service implements TextToSpeech.OnInitListener {
     private static final String CHANNEL = "inet_ai_voice";
+    private static final String UTTERANCE_ID = "inet_ai_reply";
+    private static final String[] RECOGNITION_LANGUAGES = {"fil-PH", "ceb-PH", "en-PH", "en-US"};
+    private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private SpeechRecognizer recognizer;
     private TextToSpeech tts;
     private boolean ready = false;
     private boolean speaking = false;
     private boolean stopped = false;
+    private String pendingSpeech = null;
+    private int recognitionLanguageIndex = 0;
+    private int consecutiveRecognitionErrors = 0;
 
     @Override public void onCreate() {
         super.onCreate();
@@ -43,17 +52,20 @@ public class VoiceService extends Service implements TextToSpeech.OnInitListener
         PendingIntent pi = PendingIntent.getActivity(this, 0, open, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         Notification n = new Notification.Builder(this, CHANNEL)
             .setContentTitle("INET AI is active")
-            .setContentText("Microphone listening is on. Tap Pause in the app to stop.")
+            .setContentText("Voice assistant is listening. Tap to open INET AI.")
             .setSmallIcon(android.R.drawable.ic_btn_speak_now)
             .setContentIntent(pi).setOngoing(true).build();
         if (Build.VERSION.SDK_INT >= 29) startForeground(7, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE);
         else startForeground(7, n);
+
         tts = new TextToSpeech(this, this);
         if (SpeechRecognizer.isRecognitionAvailable(this)) {
             recognizer = SpeechRecognizer.createSpeechRecognizer(this);
             recognizer.setRecognitionListener(listener);
             listen();
-        } else say("Hindi available ang speech recognition sa device na ito.");
+        } else {
+            queueSpeech("Hindi available ang speech recognition sa device na ito. Tingnan ang Google speech services.");
+        }
     }
 
     private void createChannel() {
@@ -64,34 +76,97 @@ public class VoiceService extends Service implements TextToSpeech.OnInitListener
     }
 
     @Override public void onInit(int status) {
-        if (status == TextToSpeech.SUCCESS) {
-            tts.setLanguage(new Locale("fil", "PH"));
-            ready = true;
+        if (status != TextToSpeech.SUCCESS || tts == null) {
+            ready = false;
+            return;
         }
+        int languageStatus = tts.setLanguage(new Locale("fil", "PH"));
+        if (languageStatus < TextToSpeech.LANG_AVAILABLE) {
+            languageStatus = tts.setLanguage(new Locale("en", "PH"));
+        }
+        if (languageStatus < TextToSpeech.LANG_AVAILABLE) {
+            languageStatus = tts.setLanguage(Locale.US);
+        }
+        ready = languageStatus >= TextToSpeech.LANG_AVAILABLE;
+        tts.setSpeechRate(0.95f);
+        tts.setOnUtteranceProgressListener(new UtteranceProgressListener() {
+            @Override public void onStart(String utteranceId) {}
+            @Override public void onDone(String utteranceId) {
+                mainHandler.post(() -> {
+                    speaking = false;
+                    restart();
+                });
+            }
+            @Override public void onError(String utteranceId) {
+                mainHandler.post(() -> {
+                    speaking = false;
+                    restart();
+                });
+            }
+            @Override public void onError(String utteranceId, int errorCode) { onError(utteranceId); }
+        });
+        if (ready && pendingSpeech != null) {
+            String message = pendingSpeech;
+            pendingSpeech = null;
+            say(message);
+        }
+    }
+
+    private void queueSpeech(String text) {
+        if (!ready || tts == null) {
+            pendingSpeech = text;
+            return;
+        }
+        say(text);
     }
 
     private void listen() {
         if (stopped || recognizer == null || speaking) return;
         Intent intent = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
         intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
-        intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, "fil-PH");
-        intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, "fil-PH");
+        intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, RECOGNITION_LANGUAGES[recognitionLanguageIndex]);
+        intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, RECOGNITION_LANGUAGES[recognitionLanguageIndex]);
         intent.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true);
-        intent.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1);
-        try { recognizer.startListening(intent); } catch (Exception ignored) { restart(); }
+        intent.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3);
+        intent.putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, getPackageName());
+        try {
+            recognizer.startListening(intent);
+        } catch (Exception error) {
+            scheduleRestart(1800);
+        }
     }
 
     private final RecognitionListener listener = new RecognitionListener() {
-        @Override public void onReadyForSpeech(android.os.Bundle params) {}
+        @Override public void onReadyForSpeech(android.os.Bundle params) {
+            consecutiveRecognitionErrors = 0;
+        }
         @Override public void onBeginningOfSpeech() {}
         @Override public void onRmsChanged(float rmsdB) {}
         @Override public void onBufferReceived(byte[] buffer) {}
         @Override public void onEndOfSpeech() {}
-        @Override public void onError(int error) { restart(); }
+        @Override public void onError(int error) {
+            if (error == SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED ||
+                error == SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE) {
+                if (recognitionLanguageIndex < RECOGNITION_LANGUAGES.length - 1) {
+                    recognitionLanguageIndex++;
+                    scheduleRestart(500);
+                    return;
+                }
+                queueSpeech("Hindi suportado ang Filipino o Bisaya speech recognition sa kasalukuyang speech service. Maaari mong subukan ang English o i-install ang Filipino voice recognition sa Google.");
+                scheduleRestart(2500);
+                return;
+            }
+            consecutiveRecognitionErrors++;
+            long delay = (error == SpeechRecognizer.ERROR_NO_MATCH || error == SpeechRecognizer.ERROR_SPEECH_TIMEOUT)
+                ? 900 : Math.min(6000, 1200L * consecutiveRecognitionErrors);
+            scheduleRestart(delay);
+        }
         @Override public void onResults(android.os.Bundle results) {
             ArrayList<String> matches = results.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
-            if (matches != null && !matches.isEmpty()) handle(matches.get(0));
-            else restart();
+            if (matches != null && !matches.isEmpty()) {
+                consecutiveRecognitionErrors = 0;
+                handle(matches.get(0));
+            } else scheduleRestart(900);
         }
         @Override public void onPartialResults(android.os.Bundle partialResults) {}
         @Override public void onEvent(int eventType, android.os.Bundle params) {}
@@ -103,11 +178,11 @@ public class VoiceService extends Service implements TextToSpeech.OnInitListener
         if (s.isEmpty()) { restart(); return; }
         if (s.matches(".*\\b(kumusta|kamusta|hello|hi|maayong buntag|maayong hapon|maayong gabii)\\b.*")) {
             say("HI BOSS INET AKO ANG EYONG KONSINSYA ANONG MA E TOTOLONG KO");
-        } else if (s.contains("oras") || s.equals("time")) {
+        } else if (s.contains("oras") || s.equals("time") || s.contains("unsay oras")) {
             say("Ang oras ngayon ay " + java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT).format(new java.util.Date()));
         } else if (s.contains("petsa") || s.equals("date")) {
             say("Ngayon ay " + java.text.DateFormat.getDateInstance(java.text.DateFormat.FULL, new Locale("fil", "PH")).format(new java.util.Date()));
-        } else if (s.contains("buksan") || s.startsWith("open ")) {
+        } else if (s.contains("buksan") || s.startsWith("open ") || s.startsWith("ablihi ")) {
             launchApp(s);
         } else if (s.startsWith("hanapin sa google ") || s.startsWith("search google ") || s.startsWith("google ")) {
             String query = q.replaceFirst("(?i)^(hanapin sa google|search google|google)\\s+", "");
@@ -135,15 +210,15 @@ public class VoiceService extends Service implements TextToSpeech.OnInitListener
                 URL url = new URL(base + "/api/chat");
                 connection = (HttpURLConnection) url.openConnection();
                 connection.setRequestMethod("POST");
-                connection.setConnectTimeout(10000);
-                connection.setReadTimeout(30000);
+                connection.setConnectTimeout(15000);
+                connection.setReadTimeout(45000);
                 connection.setDoOutput(true);
                 connection.setRequestProperty("Content-Type", "application/json; charset=utf-8");
                 if (!accessToken.isEmpty()) connection.setRequestProperty("Authorization", "Bearer " + accessToken);
                 JSONObject payload = new JSONObject();
                 payload.put("message", question);
                 payload.put("task", "general");
-                payload.put("useWeb", true);
+                payload.put("useWeb", false);
                 payload.put("saveKnowledge", prefs.getBoolean("save_knowledge", false));
                 byte[] bytes = payload.toString().getBytes(StandardCharsets.UTF_8);
                 try (OutputStream out = connection.getOutputStream()) { out.write(bytes); }
@@ -156,12 +231,14 @@ public class VoiceService extends Service implements TextToSpeech.OnInitListener
                 }
                 JSONObject result = new JSONObject(response.toString());
                 String answer = result.optString("answer", "");
-                if (answer.isEmpty()) answer = result.optString("error", "Wala pang available na AI provider.");
+                if (answer.isEmpty()) {
+                    String error = result.optString("error", "Wala pang available na AI provider.");
+                    answer = "Pasensya na Boss. " + error;
+                }
                 String spoken = answer;
-                new android.os.Handler(getMainLooper()).post(() -> say(spoken));
+                mainHandler.post(() -> say(spoken));
             } catch (Exception error) {
-                String message = "Hindi ko makontak ang AI server. Tingnan ang internet at server URL.";
-                new android.os.Handler(getMainLooper()).post(() -> say(message));
+                mainHandler.post(() -> say("Hindi ko makontak ang AI server. Tingnan ang internet, access token at server URL."));
             } finally {
                 if (connection != null) connection.disconnect();
             }
@@ -169,7 +246,7 @@ public class VoiceService extends Service implements TextToSpeech.OnInitListener
     }
 
     private void launchApp(String command) {
-        String requested = command.replaceFirst("(?i)^(buksan|open|i-open|ablihan)\\s+", "").trim();
+        String requested = command.replaceFirst("(?i)^(buksan|open|i-open|ablihan|ablihi)\\s+", "").trim();
         String target = normalizeAppName(requested);
         if (target.isEmpty()) { say("Sabihin ang pangalan ng app na bubuksan."); return; }
 
@@ -203,7 +280,7 @@ public class VoiceService extends Service implements TextToSpeech.OnInitListener
         final String packageName = best.packageName;
         final String appName = pm.getApplicationLabel(best).toString();
         say("Binubuksan ko ang " + appName + ".");
-        new android.os.Handler(getMainLooper()).postDelayed(() -> {
+        mainHandler.postDelayed(() -> {
             try {
                 Intent launch = pm.getLaunchIntentForPackage(packageName);
                 if (launch != null) {
@@ -211,7 +288,7 @@ public class VoiceService extends Service implements TextToSpeech.OnInitListener
                     startActivity(launch);
                 }
             } catch (Exception ignored) {
-                new android.os.Handler(getMainLooper()).post(() -> say("Hindi ko mabuksan ang " + appName + "."));
+                say("Hindi ko mabuksan ang " + appName + ".");
             }
         }, 700);
     }
@@ -223,28 +300,47 @@ public class VoiceService extends Service implements TextToSpeech.OnInitListener
     }
 
     private void say(String text) {
-        speaking = true;
-        if (tts == null || !ready) {
+        if (text == null || text.trim().isEmpty()) {
             speaking = false;
             restart();
             return;
         }
-        tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "inet_ai_reply");
-        new android.os.Handler(getMainLooper()).postDelayed(() -> {
+        if (tts == null || !ready) {
+            pendingSpeech = text;
+            speaking = true;
+            return;
+        }
+        speaking = true;
+        int result = tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, UTTERANCE_ID);
+        if (result == TextToSpeech.ERROR) {
             speaking = false;
-            restart();
-        }, Math.max(2200, text.length() * 75L));
+            if (tts.setLanguage(Locale.US) >= TextToSpeech.LANG_AVAILABLE) {
+                tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, UTTERANCE_ID);
+                speaking = true;
+            } else {
+                queueSpeech("May problema sa voice output. I-install o i-update ang Google Speech Services at text to speech sa settings ng OPPO.");
+                scheduleRestart(2500);
+            }
+        }
     }
 
-    private void restart() {
+    private void scheduleRestart(long delayMs) {
         if (stopped) return;
-        new android.os.Handler(getMainLooper()).postDelayed(this::listen, 900);
+        mainHandler.removeCallbacks(restartRunnable);
+        mainHandler.postDelayed(restartRunnable, delayMs);
+    }
+
+    private final Runnable restartRunnable = this::listen;
+
+    private void restart() {
+        scheduleRestart(900);
     }
 
     @Override public IBinder onBind(Intent intent) { return null; }
     @Override public int onStartCommand(Intent intent, int flags, int startId) { return START_STICKY; }
     @Override public void onDestroy() {
         stopped = true;
+        mainHandler.removeCallbacksAndMessages(null);
         if (recognizer != null) { recognizer.destroy(); recognizer = null; }
         if (tts != null) { tts.stop(); tts.shutdown(); }
         super.onDestroy();
