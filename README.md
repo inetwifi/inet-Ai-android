@@ -1,22 +1,26 @@
-# INET AI — ChatGPT Launcher
+# INET AI — Hidden ChatGPT Brain
 
-INET AI is a lightweight Android voice launcher for the official ChatGPT app.
+INET AI is an Android voice assistant that sends recognized speech to the private INET AI backend. The backend uses the OpenAI API as the primary reasoning provider when `OPENAI_API_KEY` is configured, and can fall back to other configured providers. INET AI reads the returned answer aloud using Android Text-to-Speech.
 
-## What it does
-- Opens the installed official ChatGPT Android app with the **OPEN CHATGPT** button.
-- If ChatGPT is not installed, opens https://chatgpt.com/ in the browser.
-- Voice assistant supports Filipino, Bisaya, and English recognition where the device speech service supports them.
-- Say **“Open ChatGPT”** to launch ChatGPT by voice.
-- Other general spoken questions open ChatGPT so the user can ask there.
-- Keeps the custom INET AI greeting: “HI BOSS INET AKO ANG EYONG KONSINSYA ANONG MA E TOTOLONG KO”.
+## Conversation flow
+1. User speaks in Filipino, Bisaya, or English.
+2. Android speech recognition converts speech to text.
+3. INET AI sends the question to the private HTTPS backend at `POST /api/chat`.
+4. The backend calls OpenAI first (when its key is configured) and returns the answer.
+5. INET AI speaks the answer aloud. ChatGPT is not opened or shown.
 
-## Important: what this version does not do
-This version does **not** embed ChatGPT inside INET AI and does not send questions to the OpenAI API. It opens the official ChatGPT app or website. Sign in to ChatGPT there. A ChatGPT subscription or API key is not included with this Android launcher.
+## Configure the private server
+- Server URL defaults to `https://inet-ai-multibrain.onrender.com`.
+- Enter the same `INET_AI_ACCESS_TOKEN` configured in Render.
+- Save the server settings in the Android app.
+- Configure `OPENAI_API_KEY` in the Render service environment. The API key must stay on the server and must never be placed in the APK or shared in chat.
+- OpenAI API billing is separate from a ChatGPT app subscription.
 
-## Android permissions
-- Microphone permission is required for voice commands.
-- Notification permission is requested on Android 13+ so the foreground voice service can show its status.
-- To use the app-launch button, install the official ChatGPT app from Google Play. The website fallback works in a browser.
+## Voice controls
+- START LISTENING starts the foreground microphone service after permission is granted.
+- PAUSE MICROPHONE stops it.
+- Saying “kumusta” or “kamusta” uses the requested INET AI greeting.
+- General spoken questions are sent to the hidden ChatGPT brain and the response is spoken back.
 
 ## Build
-Open the project in Android Studio and build the app using the Android Gradle plugin configuration in `app/build.gradle`.
+Open the project in Android Studio and build using the Android Gradle plugin in `app/build.gradle`. GitHub Actions also builds a debug APK on pushes affecting Android app files.
